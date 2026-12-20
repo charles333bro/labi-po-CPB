@@ -5,4 +5,4 @@ set(CMAKE_CXX_STANDARD 17)
 find_package(Threads REQUIRED)
 
 add_executable(lab8 main.cpp)
-target_link_libraries(lab8 PRIVATE Threads::Threads)
+target_link_libraries(lab8 PRIVATE Threads::Threads psapi)
