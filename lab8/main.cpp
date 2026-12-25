@@ -57,10 +57,7 @@ void writer(LockFreeVersionedStack<Position>& stack, atomic<bool>& running,
             ++versions;
         } else {
             int k = rand() % 3 + 1;
-            for (int i = 0; i < k; ++i) {
-                if (!stack.pop()) {
-                    break;
-                }
+            if (stack.pop_many(static_cast<size_t>(k))) {
                 ++versions;
             }
         }

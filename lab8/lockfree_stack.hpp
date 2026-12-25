@@ -86,6 +86,50 @@ public:
         return true;
     }
 
+    // Снимает несколько верхних узлов одной операцией и публикует одну версию.
+    bool pop_many(size_t count) {
+        if (count == 0) {
+            return false;
+        }
+        NodePtr old_head = stack_.head.load();
+        if (old_head == nullptr) {
+            return false;
+        }
+
+        NodePtr new_head = old_head;
+        size_t removed = 0;
+        while (removed < count && new_head != nullptr) {
+            new_head = new_head->next;
+            ++removed;
+        }
+        if (removed == 0) {
+            return false;
+        }
+
+        const uint64_t new_version = stack_.version.load() + 1;
+
+        NodePtr cur = old_head;
+        for (size_t i = 0; i < removed; ++i) {
+            cur->version = new_version;
+            cur = cur->next;
+        }
+        if (new_head != nullptr) {
+            new_head->version = new_version;
+        }
+
+        stack_.head.store(new_head);
+        ++(stack_.version);
+
+        cur = old_head;
+        for (size_t i = 0; i < removed; ++i) {
+            NodePtr next = cur->next;
+            trash_.push_back(cur);
+            cur = next;
+        }
+        cleanup_trash();
+        return true;
+    }
+
     bool peek(T& out) const {
         NodePtr node = stack_.head.load();
         if (node == nullptr) {
@@ -138,7 +182,10 @@ private:
 
     void update_trash(NodePtr old_node) {
         trash_.push_back(old_node);
+        cleanup_trash();
+    }
 
+    void cleanup_trash() {
         uint64_t min_version = (std::numeric_limits<uint64_t>::max)();
         for (size_t i = 0; i < subs_num_; ++i) {
             uint64_t version = subscribers_[i].load();
